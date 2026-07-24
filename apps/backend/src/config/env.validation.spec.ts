@@ -42,3 +42,41 @@ describe('validateEnvironment', () => {
     );
   });
 });
+
+describe('RELEASE_SHA validation', () => {
+  const FULL_SHA = 'a'.repeat(40);
+
+  it('accepts a valid full 40-character lowercase hex SHA', () => {
+    const result = validateEnvironment({ RELEASE_SHA: FULL_SHA });
+    expect(result.RELEASE_SHA).toBe(FULL_SHA);
+  });
+
+  it('remains valid when RELEASE_SHA is absent (optional)', () => {
+    const result = validateEnvironment({});
+    expect(result.RELEASE_SHA).toBeUndefined();
+  });
+
+  it('rejects an abbreviated SHA', () => {
+    expect(() =>
+      validateEnvironment({ RELEASE_SHA: FULL_SHA.slice(0, 12) }),
+    ).toThrow(/RELEASE_SHA/);
+  });
+
+  it('rejects an uppercase/malformed SHA (lowercase is the contract)', () => {
+    expect(() =>
+      validateEnvironment({ RELEASE_SHA: FULL_SHA.toUpperCase() }),
+    ).toThrow(/RELEASE_SHA/);
+  });
+
+  it('rejects a branch name', () => {
+    expect(() => validateEnvironment({ RELEASE_SHA: 'main' })).toThrow(
+      /RELEASE_SHA/,
+    );
+  });
+
+  it('rejects whitespace/control characters', () => {
+    expect(() =>
+      validateEnvironment({ RELEASE_SHA: `${FULL_SHA.slice(0, 39)}\n` }),
+    ).toThrow(/RELEASE_SHA/);
+  });
+});

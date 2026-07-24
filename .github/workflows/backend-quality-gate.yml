@@ -22,13 +22,13 @@ concurrency:
 env:
   # Node 22 (current LTS): the pinned pnpm 11.9.0 requires Node >= 22.13, and
   # Node 20 is being deprecated on GitHub Actions runners.
-  NODE_VERSION: '22'
-  PNPM_VERSION: '11.9.0'
+  NODE_VERSION: "22"
+  PNPM_VERSION: "11.9.0"
   # Pinned to the exact CLI verified locally to run `supabase db reset` and
   # `supabase test db` (never `latest`).
-  SUPABASE_VERSION: '2.109.1'
+  SUPABASE_VERSION: "2.109.1"
   # Local Supabase database exposed by `supabase start`.
-  DATABASE_URL: 'postgresql://postgres:postgres@127.0.0.1:54322/postgres'
+  DATABASE_URL: "postgresql://postgres:postgres@127.0.0.1:54322/postgres"
 
 jobs:
   quality-gate:
@@ -95,6 +95,49 @@ jobs:
 
       - name: Dependency audit
         run: pnpm security:audit
+
+      - name: Verify migration immutability (checksum manifest)
+        run: pnpm migrations:manifest:verify
+
+      - name: Release foundations (provider-neutral, no publish/deploy)
+        run: pnpm ci:release-foundations
+
+      - name: Stop Supabase
+        if: always()
+        run: supabase stop --no-backup
+
+  container-smoke:
+    name: local container build + smoke (no publish, no deploy)
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Install pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: ${{ env.PNPM_VERSION }}
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: pnpm
+
+      - name: Setup Supabase CLI
+        uses: supabase/setup-cli@v1
+        with:
+          version: ${{ env.SUPABASE_VERSION }}
+
+      - name: Start local Supabase stack (disposable database only)
+        run: supabase start
+
+      - name: Build the production image locally and smoke-test it
+        # Builds the image and runs liveness/readiness/route-protection/graceful
+        # shutdown/log-hygiene checks against a DISPOSABLE local database. It
+        # never pushes the image and never contacts a real environment.
+        run: pnpm ci:container
 
       - name: Stop Supabase
         if: always()

@@ -1115,5 +1115,53 @@ no deployment are included — those are Phase 18.2 / 18.3.
   report, provider-neutral deployment requirements + decision matrix (hosting
   platform is an **open decision**), and the production runbook.
 
-Phase 18.2 (deploy/CD/registry/migration execution) and Phase 18.3 (cloud
-provisioning/DNS/TLS/backups/monitoring) remain **not started**.
+## Phase 18.2–18.3: CI/CD, monitoring, staging & production release (foundations)
+
+Combined, **provider-neutral** release foundations. Everything safe to build now
+is implemented and tested; everything needing a real provider, credential,
+GitHub Environment, DNS/TLS, monitoring vendor, backup provider or human
+approval is **BLOCKED** and documented as such (see
+[`docs/operations/phase-18.2-18.3-status.md`](./docs/operations/phase-18.2-18.3-status.md)).
+**No image is published, nothing is deployed, and no real infrastructure is
+provisioned.**
+
+- **PR quality gate** ([`backend-quality-gate.yml`](./.github/workflows/backend-quality-gate.yml))
+  keeps every existing check and adds migration-manifest verification plus a
+  **local** container build + smoke job (never publishes).
+- **Release workflow** ([`backend-release.yml`](./.github/workflows/backend-release.yml)) —
+  `workflow_dispatch` only, least-privilege (`contents: read`), per-environment
+  concurrency, full-SHA identity validation, local image build, manifest
+  generation, preflight, and a full local container smoke test (disposable
+  Supabase/Postgres, no registry, no push). It **stops before** publish and
+  deploy and reports both as `BLOCKED`.
+- **Release identity & manifests:** `release-metadata.cjs`,
+  `generate/verify-release-manifest.cjs` — immutable `sha-<40hex>` tags (never
+  `latest`), deterministic, secret-free.
+- **Migration integrity:** `scripts/*-migration-manifest.cjs` +
+  [`supabase/migration-manifest.json`](./supabase/migration-manifest.json) —
+  SHA-256 for migrations 001–017; detects any edit/delete/add/reorder. Adds
+  **no** migration 018.
+- **Preflight & health:** `release-preflight.cjs` (fail-closed, BLOCKED on
+  missing registry/adapter/approval) and `scripts/verify-release-health.cjs`
+  (post-release probing, real WHATWG URL validation — rejects embedded
+  credentials, malformed hosts and non-http(s) schemes — HTTPS required for
+  production).
+- **CLI hardening:** every release/migration script parses flags against an
+  explicit allowlist (unknown/duplicate flags fail closed, values are never
+  echoed in errors).
+- **Revision-aware logging:** the optional `RELEASE_SHA` env var (validated
+  full 40-hex commit SHA) is attached to structured logs as a non-secret
+  `revision` label when supplied, omitted otherwise.
+- **Scripts:** `pnpm migrations:manifest:verify`, `release:metadata`,
+  `release:manifest:generate|verify`, `release:preflight`, `release:health:verify`,
+  `ci:container`, `ci:release-foundations`.
+- **Operational contracts:** registry, deployment adapter, GitHub Environments,
+  migration/rollback policy, backup/recovery, application rollback, observability,
+  metrics/performance, alerting, staging validation, production release
+  procedure, and an incident-response runbook under
+  [`docs/operations/`](./docs/operations).
+
+Real publication, staging/production deployment, GitHub Environment enforcement,
+production database migration execution, backups/restore drills, and
+monitoring/paging vendor integration remain **BLOCKED** pending provider,
+credential and approval decisions.

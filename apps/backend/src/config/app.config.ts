@@ -22,4 +22,9 @@ export const appConfig = registerAs('app', () => ({
   trustProxy: process.env.TRUST_PROXY,
   // Hard deadline (ms) for graceful shutdown before the process force-exits.
   shutdownTimeoutMs: parseInteger(process.env.SHUTDOWN_TIMEOUT_MS, 15_000),
+  // Optional release identity (Phase 18.2–18.3): a validated full commit SHA,
+  // attached to structured logs as a non-secret revision label when supplied.
+  // Format is enforced by env.validation.ts before this factory ever runs, so
+  // this is a direct (already-safe) read, not a second validation pass.
+  releaseSha: process.env.RELEASE_SHA,
 }));
