@@ -2,6 +2,67 @@ import type { ConfigService } from '@nestjs/config';
 import type { IncomingMessage } from 'node:http';
 import { buildPinoParams } from './pino-logger.config';
 
+function buildParams(
+  app: Record<string, unknown>,
+): ReturnType<typeof buildPinoParams> {
+  const config = {
+    getOrThrow: (key: string) =>
+      key === 'logging' ? { level: 'info', pretty: false } : app,
+  } as unknown as ConfigService;
+  return buildPinoParams(config);
+}
+
+function customProps(app: Record<string, unknown>): Record<string, unknown> {
+  const params = buildParams(app);
+  const pinoHttp = params.pinoHttp as {
+    customProps: (req: unknown) => Record<string, unknown>;
+  };
+  return pinoHttp.customProps({});
+}
+
+describe('revision-aware custom properties', () => {
+  it('attaches revision when a validated release SHA is supplied', () => {
+    const sha = 'a'.repeat(40);
+    const props = customProps({
+      nodeEnv: 'production',
+      name: 'voyagi-api',
+      releaseSha: sha,
+    });
+    expect(props.revision).toBe(sha);
+  });
+
+  it('omits the revision field entirely when no release SHA was supplied', () => {
+    const props = customProps({ nodeEnv: 'test', name: 'voyagi-test' });
+    expect('revision' in props).toBe(false);
+  });
+
+  it('does not replace correlationId/service/environment when revision is present', () => {
+    const sha = 'b'.repeat(40);
+    const props = customProps({
+      nodeEnv: 'production',
+      name: 'voyagi-api',
+      releaseSha: sha,
+    });
+    expect('correlationId' in props).toBe(true);
+    expect(props.service).toBe('voyagi-api');
+    expect(props.environment).toBe('production');
+    expect(props.revision).toBe(sha);
+  });
+
+  it('leaves redaction configuration intact', () => {
+    const params = buildParams({ nodeEnv: 'production', name: 'voyagi-api' });
+    const pinoHttp = params.pinoHttp as {
+      redact: { paths: string[]; remove: boolean };
+    };
+    expect(pinoHttp.redact.paths).toEqual([
+      'req.headers.authorization',
+      'req.headers.cookie',
+      'res.headers["set-cookie"]',
+    ]);
+    expect(pinoHttp.redact.remove).toBe(true);
+  });
+});
+
 describe('pino request privacy', () => {
   it('serializes request metadata without passenger bodies, headers, or idempotency keys', () => {
     const config = {

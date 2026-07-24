@@ -1,0 +1,290 @@
+name: Backend Release (provider-neutral)
+
+# Provider-neutral release pipeline for the Voyagi backend (Phase 18.2–18.3).
+#
+# This workflow computes and VALIDATES an immutable release identity, builds the
+# container LOCALLY, generates release/migration manifests, runs the release
+# preflight and container smoke checks, and uploads safe artifacts. It STOPS
+# before any registry publication or deployment: those steps are BLOCKED until a
+# container registry, a deployment adapter, GitHub Environments and approvals are
+# configured (see docs/operations/*). There is no publish step and no deploy
+# step in this file — by design.
+#
+# Trigger: manual dispatch only. Nothing here publishes an image, deploys, or
+# touches a real database.
+
+on:
+  workflow_dispatch:
+    inputs:
+      sha:
+        description: "Full 40-character commit SHA to release (must be reachable from main)."
+        required: true
+        type: string
+      environment:
+        description: "Target environment."
+        required: true
+        type: choice
+        options:
+          - staging
+          - production
+      semantic_version:
+        description: 'Optional semantic version tag (e.g. v1.2.3). Never "latest".'
+        required: false
+        type: string
+
+# Least privilege: this workflow only reads the repository. It has no package
+# (registry) write, no deployments, no id-token — it cannot publish or deploy.
+permissions:
+  contents: read
+
+# One release at a time per environment; never cancel an in-flight release.
+concurrency:
+  group: backend-release-${{ github.event.inputs.environment }}
+  cancel-in-progress: false
+
+env:
+  NODE_VERSION: "22"
+  PNPM_VERSION: "11.9.0"
+  SUPABASE_VERSION: "2.109.1"
+  DATABASE_URL: "postgresql://postgres:postgres@127.0.0.1:54322/postgres"
+
+jobs:
+  validate-identity:
+    name: Validate immutable release identity
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    outputs:
+      sha: ${{ steps.identity.outputs.sha }}
+      short_sha: ${{ steps.identity.outputs.short_sha }}
+    steps:
+      - name: Checkout (full history to verify reachability)
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Validate inputs and reachability
+        id: identity
+        # Untrusted inputs are passed via env and never interpolated into the
+        # script body. A branch name, an abbreviated SHA, an unknown SHA, or a
+        # SHA not reachable from main all fail closed here.
+        env:
+          INPUT_SHA: ${{ github.event.inputs.sha }}
+          INPUT_ENVIRONMENT: ${{ github.event.inputs.environment }}
+          INPUT_SEMVER: ${{ github.event.inputs.semantic_version }}
+        run: |
+          set -euo pipefail
+          if [ "$INPUT_ENVIRONMENT" != "staging" ] && [ "$INPUT_ENVIRONMENT" != "production" ]; then
+            echo "::error::environment must be staging or production."
+            exit 1
+          fi
+          if ! printf '%s' "$INPUT_SHA" | grep -Eq '^[0-9a-f]{40}$'; then
+            echo "::error::sha must be a full 40-character lowercase hex commit SHA (abbreviated SHAs and branch names are rejected)."
+            exit 1
+          fi
+          if ! git cat-file -e "${INPUT_SHA}^{commit}" 2>/dev/null; then
+            echo "::error::sha does not identify a commit in this repository."
+            exit 1
+          fi
+          if ! git merge-base --is-ancestor "$INPUT_SHA" origin/main; then
+            echo "::error::sha is not reachable from origin/main."
+            exit 1
+          fi
+          if [ -n "${INPUT_SEMVER:-}" ] && printf '%s' "$INPUT_SEMVER" | grep -qiE '(^|[:/-])latest$'; then
+            echo "::error::semantic_version must not be the mutable tag 'latest'."
+            exit 1
+          fi
+          echo "sha=$INPUT_SHA" >> "$GITHUB_OUTPUT"
+          echo "short_sha=${INPUT_SHA:0:12}" >> "$GITHUB_OUTPUT"
+          echo "Validated immutable release identity ${INPUT_SHA} for ${INPUT_ENVIRONMENT}."
+
+  quality-and-security:
+    name: Quality and security gates
+    needs: validate-identity
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout the exact release SHA
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.validate-identity.outputs.sha }}
+          fetch-depth: 0
+
+      - name: Install pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: ${{ env.PNPM_VERSION }}
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: pnpm
+
+      - name: Install dependencies (frozen lockfile)
+        run: pnpm install --frozen-lockfile
+
+      - name: Setup Supabase CLI
+        uses: supabase/setup-cli@v1
+        with:
+          version: ${{ env.SUPABASE_VERSION }}
+
+      - name: Start local Supabase stack
+        run: supabase start
+
+      - name: Apply migrations from a clean database
+        run: supabase db reset
+
+      - name: Lint, typecheck and build
+        run: |
+          set -euo pipefail
+          pnpm lint
+          pnpm typecheck
+          pnpm build
+
+      - name: Tests (unit, integration, e2e, pgTAP)
+        run: |
+          set -euo pipefail
+          pnpm test
+          pnpm test:integration
+          pnpm test:e2e
+          supabase test db
+
+      - name: Security gates (secret scan + dependency audit)
+        run: |
+          set -euo pipefail
+          pnpm security:secrets
+          pnpm security:audit
+
+      - name: Verify migration immutability
+        run: pnpm migrations:manifest:verify
+
+      - name: Stop Supabase
+        if: always()
+        run: supabase stop --no-backup
+
+  build-and-preflight:
+    name: Build image, generate manifests, preflight
+    needs: [validate-identity, quality-and-security]
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      RELEASE_SHA: ${{ needs.validate-identity.outputs.sha }}
+      RELEASE_ENVIRONMENT: ${{ github.event.inputs.environment }}
+      RELEASE_SEMVER: ${{ github.event.inputs.semantic_version }}
+    steps:
+      - name: Checkout the exact release SHA
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.validate-identity.outputs.sha }}
+          fetch-depth: 0
+
+      - name: Install pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: ${{ env.PNPM_VERSION }}
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: pnpm
+
+      - name: Install dependencies (frozen lockfile)
+        run: pnpm install --frozen-lockfile
+
+      - name: Verify migration immutability
+        run: pnpm migrations:manifest:verify
+
+      - name: Generate release metadata and manifest
+        # All values come from validated env vars, never inline interpolation.
+        run: |
+          set -euo pipefail
+          BUILD_TS="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+          mkdir -p release-artifacts
+          SEMVER_ARG=()
+          if [ -n "${RELEASE_SEMVER:-}" ]; then SEMVER_ARG=(--semantic-version "$RELEASE_SEMVER"); fi
+          node apps/backend/scripts/release-metadata.cjs \
+            --repository "$GITHUB_REPOSITORY" \
+            --service voyagi-backend \
+            --sha "$RELEASE_SHA" \
+            --environment "$RELEASE_ENVIRONMENT" \
+            --build-timestamp "$BUILD_TS" \
+            --ci-run-id "$GITHUB_RUN_ID" \
+            --source-url "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID" \
+            "${SEMVER_ARG[@]}" \
+            > release-artifacts/release-metadata.json
+          node apps/backend/scripts/generate-release-manifest.cjs \
+            --repository "$GITHUB_REPOSITORY" \
+            --service voyagi-backend \
+            --sha "$RELEASE_SHA" \
+            --environment "$RELEASE_ENVIRONMENT" \
+            --build-timestamp "$BUILD_TS" \
+            --migrations-manifest supabase/migration-manifest.json \
+            --ci-run-id "$GITHUB_RUN_ID" \
+            "${SEMVER_ARG[@]}" \
+            > release-artifacts/release-manifest.json
+          node apps/backend/scripts/verify-release-manifest.cjs release-artifacts/release-manifest.json
+
+      - name: Build production image locally (never pushed)
+        # Local build only. There is deliberately no `docker push` anywhere in
+        # this workflow — publication is BLOCKED until a registry is configured.
+        run: |
+          set -euo pipefail
+          docker build -t "voyagi-backend:sha-${RELEASE_SHA}" -f Dockerfile .
+          docker image inspect "voyagi-backend:sha-${RELEASE_SHA}" \
+            --format 'built local image {{.Id}} (never published)'
+
+      - name: Release preflight (blocks on missing provider/registry/approval)
+        # The preflight fails closed: exit 3 (BLOCKED) is expected until a
+        # registry and deployment adapter are configured. That is the correct,
+        # honest signal that publication/deployment cannot proceed yet.
+        run: |
+          set -euo pipefail
+          set +e
+          node apps/backend/scripts/release-preflight.cjs \
+            --release-manifest release-artifacts/release-manifest.json \
+            --migrations-manifest supabase/migration-manifest.json \
+            --environment "$RELEASE_ENVIRONMENT"
+          PREFLIGHT_EXIT=$?
+          set -e
+          if [ "$PREFLIGHT_EXIT" -eq 1 ]; then
+            echo "::error::release preflight reported a hard failure."
+            exit 1
+          fi
+          if [ "$PREFLIGHT_EXIT" -eq 3 ]; then
+            echo "::warning::release preflight is BLOCKED: image publication and deployment are not configured. This is expected in Phase 18.2–18.3."
+          fi
+
+      - name: Setup Supabase CLI
+        uses: supabase/setup-cli@v1
+        with:
+          version: ${{ env.SUPABASE_VERSION }}
+
+      - name: Start local Supabase stack (disposable database only)
+        run: supabase start
+
+      - name: Container smoke validation
+        # Runs the full Phase 18.1 smoke script against the local image built
+        # above and a DISPOSABLE local Supabase/Postgres. It never logs in to a
+        # registry, never pushes, never touches production secrets and never
+        # contacts a real staging/production endpoint. A failed assertion exits
+        # non-zero, which fails this job — it is not swallowed.
+        run: ./scripts/smoke-container.sh
+
+      - name: Stop Supabase
+        if: always()
+        run: supabase stop --no-backup
+
+      - name: Publication and deployment status (BLOCKED)
+        run: |
+          set -euo pipefail
+          echo "::notice::PUBLICATION: BLOCKED — no container registry configured (see docs/operations/container-registry-contract.md)."
+          echo "::notice::DEPLOYMENT: BLOCKED — no deployment adapter configured (see docs/operations/deployment-adapter-contract.md)."
+
+      - name: Upload safe release artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: release-artifacts-${{ needs.validate-identity.outputs.short_sha }}
+          path: release-artifacts/
+          retention-days: 7
+          if-no-files-found: error

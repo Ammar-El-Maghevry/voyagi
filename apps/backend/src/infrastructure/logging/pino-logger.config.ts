@@ -32,6 +32,9 @@ export function buildPinoParams(config: ConfigService): Params {
         correlationId: getCorrelationId(
           req as IncomingMessage & { correlationId?: unknown },
         ),
+        // Omit the field entirely when no release SHA was supplied, rather
+        // than logging an empty/undefined revision.
+        ...(app.releaseSha ? { revision: app.releaseSha } : {}),
       }),
       autoLogging: true,
       // Never log secrets: strip auth headers and cookies entirely.

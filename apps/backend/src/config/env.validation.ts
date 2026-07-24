@@ -5,6 +5,7 @@ import {
   IsInt,
   IsOptional,
   IsString,
+  Matches,
   Max,
   Min,
   validateSync,
@@ -221,6 +222,19 @@ export class EnvironmentVariables {
   @Min(1000)
   @Max(120000)
   SHUTDOWN_TIMEOUT_MS?: number;
+
+  // --- Release identity (Phase 18.2–18.3) ---
+  // Optional so local development and unreleased builds still start. When
+  // supplied it must be an immutable full commit SHA — never an abbreviated
+  // SHA or a branch name — so it is safe to attach to structured logs as a
+  // non-secret revision label. Never inferred from Git at runtime.
+  @IsOptional()
+  @IsString()
+  @Matches(/^[0-9a-f]{40}$/, {
+    message:
+      'RELEASE_SHA must be a full 40-character lowercase hexadecimal commit SHA (abbreviated SHAs and branch names are rejected).',
+  })
+  RELEASE_SHA?: string;
 }
 
 /**

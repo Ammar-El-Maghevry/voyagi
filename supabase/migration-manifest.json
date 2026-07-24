@@ -1,0 +1,128 @@
+{
+  "schemaVersion": "1.0.0",
+  "algorithm": "sha256",
+  "migrationCount": 17,
+  "firstMigration": "001",
+  "latestMigration": "017",
+  "migrations": [
+    {
+      "id": "001",
+      "timestamp": "20260716192000",
+      "file": "20260716192000_001_extensions.sql",
+      "path": "supabase/migrations/20260716192000_001_extensions.sql",
+      "sha256": "77628d33f79ce17bb0be137037cce1f1de4c1cd68a1c8f8a4ffbe22b65b853ec"
+    },
+    {
+      "id": "002",
+      "timestamp": "20260716192100",
+      "file": "20260716192100_002_enums.sql",
+      "path": "supabase/migrations/20260716192100_002_enums.sql",
+      "sha256": "059dfb9d8d6640b9c2ead960ed86ec6720e19b9d6ff1415e52c568288a9dd3e1"
+    },
+    {
+      "id": "003",
+      "timestamp": "20260716192200",
+      "file": "20260716192200_003_profiles_locations.sql",
+      "path": "supabase/migrations/20260716192200_003_profiles_locations.sql",
+      "sha256": "4a284b60387a15a463d095743db498a7f5e4907619457de4f54c715d76c8b875"
+    },
+    {
+      "id": "004",
+      "timestamp": "20260716192300",
+      "file": "20260716192300_004_companies.sql",
+      "path": "supabase/migrations/20260716192300_004_companies.sql",
+      "sha256": "65d92f1917d7c9d294906ac57bacd1d479f9b27583c4dd2391cf103c5b596387"
+    },
+    {
+      "id": "005",
+      "timestamp": "20260716192400",
+      "file": "20260716192400_005_fleet_routes.sql",
+      "path": "supabase/migrations/20260716192400_005_fleet_routes.sql",
+      "sha256": "421893faaf71109c09b9d957661b5be25aee3145f2cd6322fb184a6a6ffd48a6"
+    },
+    {
+      "id": "006",
+      "timestamp": "20260716192500",
+      "file": "20260716192500_006_trips.sql",
+      "path": "supabase/migrations/20260716192500_006_trips.sql",
+      "sha256": "bf8ad6ab0455186460506827c4fb41c460596b19d890641f1dcc37f28a41b8ae"
+    },
+    {
+      "id": "007",
+      "timestamp": "20260716192600",
+      "file": "20260716192600_007_bookings.sql",
+      "path": "supabase/migrations/20260716192600_007_bookings.sql",
+      "sha256": "0aa19cbda69cfeb82d937b8119cc8f2b34bcb74b35550a011f5297a91b6b4221"
+    },
+    {
+      "id": "008",
+      "timestamp": "20260716192700",
+      "file": "20260716192700_008_financials_tickets.sql",
+      "path": "supabase/migrations/20260716192700_008_financials_tickets.sql",
+      "sha256": "3c1b32270e4bdd51d5bd7a7a54a3a55e7a61e21d0c1feebe611f6c0d08d2b4c0"
+    },
+    {
+      "id": "009",
+      "timestamp": "20260716192800",
+      "file": "20260716192800_009_maintenance_audit.sql",
+      "path": "supabase/migrations/20260716192800_009_maintenance_audit.sql",
+      "sha256": "ecaf3d95545681826688545b5c10293a562bf2b71d25c9d8155daad314c0b3ff"
+    },
+    {
+      "id": "010",
+      "timestamp": "20260716192900",
+      "file": "20260716192900_010_indexes.sql",
+      "path": "supabase/migrations/20260716192900_010_indexes.sql",
+      "sha256": "6c4566e1f2f145bff8d86e97e2e54eb05c410f5272aaa828f401e3f98de7dceb"
+    },
+    {
+      "id": "011",
+      "timestamp": "20260716193000",
+      "file": "20260716193000_011_triggers.sql",
+      "path": "supabase/migrations/20260716193000_011_triggers.sql",
+      "sha256": "a441e6a165d125f114047aaa41356a5c349ca3168e1654e2c1917cda913475e8"
+    },
+    {
+      "id": "012",
+      "timestamp": "20260716193100",
+      "file": "20260716193100_012_rls.sql",
+      "path": "supabase/migrations/20260716193100_012_rls.sql",
+      "sha256": "0a976fc0688c942e5491769f70951b77c6b45f92576979294dde86b2c2a8a51b"
+    },
+    {
+      "id": "013",
+      "timestamp": "20260717120000",
+      "file": "20260717120000_013_production_hardening.sql",
+      "path": "supabase/migrations/20260717120000_013_production_hardening.sql",
+      "sha256": "d22964daff2823dd9b5670dacfde03af43b4caad290e3002351a89b2c3c9d1e4"
+    },
+    {
+      "id": "014",
+      "timestamp": "20260722120000",
+      "file": "20260722120000_014_trip_schedule_exclusion.sql",
+      "path": "supabase/migrations/20260722120000_014_trip_schedule_exclusion.sql",
+      "sha256": "b00096fb3d7491bcc2d7aa2bd50af767445e5b5e5d47a4140bc840639709c1a6"
+    },
+    {
+      "id": "015",
+      "timestamp": "20260722150000",
+      "file": "20260722150000_015_booking_engine.sql",
+      "path": "supabase/migrations/20260722150000_015_booking_engine.sql",
+      "sha256": "3a2a180a53ddc1bd8b1f200c843f9a2f0c74eb223129c0edccf45a418f26371e"
+    },
+    {
+      "id": "016",
+      "timestamp": "20260722160000",
+      "file": "20260722160000_016_payments_tickets_engine.sql",
+      "path": "supabase/migrations/20260722160000_016_payments_tickets_engine.sql",
+      "sha256": "781db8375e3ce5bf078f4e144bcbd04fd5cb41543da8e12a9d8e4c9289d771a4"
+    },
+    {
+      "id": "017",
+      "timestamp": "20260722170000",
+      "file": "20260722170000_017_maintenance_commissions_engine.sql",
+      "path": "supabase/migrations/20260722170000_017_maintenance_commissions_engine.sql",
+      "sha256": "bbba6a64eb92ebf239aec0b02d44093c9c75d108963d5dd60a239b47aca5f70e"
+    }
+  ]
+}
