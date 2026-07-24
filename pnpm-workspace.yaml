@@ -2,4 +2,14 @@ packages:
   - apps/*
   - packages/*
 allowBuilds:
-  '@scarf/scarf': false
+  "@scarf/scarf": false
+minimumReleaseAgeExclude:
+  - js-yaml@5.2.2
+# Temporary supply-chain control (GHSA-pm4m-ph32-ghv5): @nestjs/swagger@11.4.6
+# pins js-yaml to the EXACT vulnerable version 5.2.1 (no semver range), and no
+# newer @nestjs/swagger 11.x release exists yet that bumps this pin. Scoped to
+# this one dependency path so unrelated js-yaml copies (jest/babel toolchain,
+# eslint) are left untouched. Remove once @nestjs/swagger publishes a release
+# that depends on js-yaml >=5.2.2 on its own.
+overrides:
+  "@nestjs/swagger>js-yaml": "5.2.2"

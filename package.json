@@ -17,6 +17,16 @@
     "test:e2e": "pnpm --filter @voyagi/backend run test:e2e",
     "security:secrets": "node apps/backend/scripts/scan-secrets.cjs",
     "security:audit": "pnpm audit --prod --audit-level high",
+    "migrations:manifest:generate": "node scripts/generate-migration-manifest.cjs",
+    "migrations:manifest:verify": "node scripts/verify-migration-manifest.cjs",
+    "release:metadata": "node apps/backend/scripts/release-metadata.cjs",
+    "release:manifest:generate": "node apps/backend/scripts/generate-release-manifest.cjs",
+    "release:manifest:verify": "node apps/backend/scripts/verify-release-manifest.cjs",
+    "release:preflight": "node apps/backend/scripts/release-preflight.cjs",
+    "release:health:verify": "node scripts/verify-release-health.cjs",
+    "ci:container": "bash ./scripts/smoke-container.sh",
+    "ci:release": "node apps/backend/scripts/release-preflight.cjs",
+    "ci:release-foundations": "node scripts/verify-migration-manifest.cjs",
     "start:dev": "pnpm --filter @voyagi/backend run start:dev"
   }
 }
